@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero Gerencial TPM - Master Plan</title>
+    
+    <!-- Fuentes: Inter para un look moderno -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f3f4f6; /* Slate-100 */
+            color: #1e293b; /* Slate-800 */
+        }
+        
+        /* Tarjetas Modernas */
+        .modern-card {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05); /* Sombra muy sutil */
+            border: 1px solid #f1f5f9; /* Borde casi invisible */
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Tarjetas de Pilares */
+        .pillar-card {
+            transition: all 0.2s ease-in-out;
+            border: 1px solid transparent;
+        }
+        .pillar-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+            cursor: pointer;
+        }
+        .pillar-card.active-pillar {
+            background-color: #ffffff;
+            border-color: #3b82f6; /* Blue-500 */
+            box-shadow: 0 0 0 1px #3b82f6;
+        }
+        /* Pequeño indicador de color en el top de la tarjeta */
+        .pillar-indicator {
+            height: 4px;
+            width: 24px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+
+        /* Botones de Pasos (Segmented Control Style) */
+        .step-container {
+            background-color: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+            display: inline-flex;
+        }
+        .step-btn {
+            transition: all 0.2s ease;
+            border-radius: 8px;
+            font-weight: 500;
+            color: #64748b;
+        }
+        .step-btn:hover { color: #334155; }
+        .step-btn.active-step {
+            background-color: #ffffff;
+            color: #3b82f6;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            font-weight: 600;
+        }
+        
+        .step-btn.hidden-step { display: none; }
+
+        /* Lista de Indicadores */
+        .kpi-item {
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+            border-radius: 8px;
+        }
+        .kpi-item:hover {
+            background-color: #f8fafc;
+        }
+        .kpi-item.active-kpi {
+            background-color: #eff6ff; /* Blue-50 */
+            border-left-color: #3b82f6;
+        }
+
+        /* Animaciones */
+        .fade-in { animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; transform: translateY(10px); }
+        .delay-100 { animation-delay: 0.1s; }
+        .delay-200 { animation-delay: 0.2s; }
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+
+        /* Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar Minimalista -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 mb-8">
+        <div class="max-w-full mx-auto px-8 h-16 flex items-center justify-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white w-8 h-8 flex items-center justify-center rounded-lg shadow-sm">
+                    <i class="fa-solid fa-chart-pie text-xs"></i>
+                </div>
+                <h1 class="font-bold text-lg tracking-tight text-slate-800 uppercase">Objetivos por Pasos TPM</h1>
+            </div>
+        </div>
+    </nav>
+
+    <div class="w-full max-w-[1600px] mx-auto px-6 pb-12">
+        
+        <!-- SECCIÓN 1: PILARES (Diseño Widgets) -->
+        <div class="mb-8 fade-in">
+            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-1">Selecciona un Pilar</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4" id="pillars-container">
+                <!-- Se generan dinámicamente -->
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: CONTROL DE PASOS (Diseño Pestañas) -->
+        <div class="mb-8 fade-in delay-100 flex items-center justify-between">
+            <div class="modern-card px-4 py-2 flex items-center gap-4 w-full justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="bg-blue-50 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-layer-group text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Alcance</p>
+                        <p class="text-sm font-semibold text-slate-700">Visualizar hasta paso:</p>
+                    </div>
+                </div>
+                <div class="step-container" id="steps-control">
+                    <!-- Botones -->
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENIDO PRINCIPAL (Layout 80/20) -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 fade-in delay-200">
+            
+            <!-- GRÁFICO (80%) -->
+            <div class="lg:col-span-4 modern-card p-6 flex flex-col h-[600px]">
+                <!-- Header del Gráfico -->
+                <div class="flex justify-between items-start mb-4 relative">
+                    <!-- Título centrado absoluto -->
+                    <div class="w-full text-center absolute top-0 left-0 pointer-events-none">
+                        <h3 id="selected-indicator-title" class="text-xl font-bold text-slate-800 hidden transform -translate-y-1 bg-white/80 px-4 py-1 rounded-full backdrop-blur-sm inline-block shadow-sm border border-slate-100"></h3>
+                    </div>
+                    
+                    <div class="z-10 w-full flex justify-between items-end">
+                        <div>
+                            <h3 class="font-bold text-xl text-slate-800" id="chart-main-title">Evolución</h3>
+                            
+                            <!-- Descripción del Paso -->
+                            <div class="mt-2 text-sm text-slate-500 font-medium flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                <span id="step-description-text">Cargando...</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-end gap-1">
+                            <p class="text-xs font-medium text-slate-400 bg-slate-50 px-2 py-1 rounded-md" id="chart-subtitle">--</p>
+                            <button id="reset-indicator-btn" onclick="clearIndicatorFilter()" class="hidden text-xs text-blue-600 font-semibold hover:bg-blue-50 px-2 py-1 rounded transition-colors flex items-center gap-1">
+                                <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i> Restaurar Vista
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="relative flex-1 w-full min-h-0 mt-2">
+                    <canvas id="evolutionChart"></canvas>
+                </div>
+            </div>
+
+            <!-- INDICADORES (20%) -->
+            <div class="lg:col-span-1 modern-card p-4 flex flex-col h-[600px] bg-white">
+                <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-50">
+                    <h3 class="font-bold text-sm text-slate-700">Lista de Indicadores</h3>
+                    <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded-full font-bold" id="kpi-count">0</span>
+                </div>
+                
+                <div class="flex-1 overflow-y-auto pr-1 space-y-1 custom-scrollbar" id="detailed-kpis">
+                    <!-- Lista de KPIs -->
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-slate-50 text-[10px] text-slate-400 text-center font-medium">
+                    <i class="fa-regular fa-hand-pointer mr-1"></i> Selecciona para detalle
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN: FICHA TÉCNICA (Diseño limpio) -->
+        <div id="indicator-detail-panel" class="hidden mt-8 mb-8 modern-card p-6 border-l-4 border-blue-500 fade-in shadow-md">
+            <h3 class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                <div class="bg-blue-100 text-blue-600 p-1.5 rounded-lg">
+                    <i class="fa-solid fa-circle-info"></i>
+                </div>
+                <span>Ficha Técnica: <span id="detail-title" class="font-normal text-slate-500">Nombre del Indicador</span></span>
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Objetivo -->
+                <div class="bg-slate-50 p-5 rounded-2xl">
+                    <h4 class="text-[10px] font-bold text-slate-400 uppercase mb-3 tracking-widest"><i class="fa-solid fa-bullseye mr-2 text-blue-500"></i>Objetivo</h4>
+                    <p id="detail-objective" class="text-sm text-slate-700 font-medium leading-relaxed">--</p>
+                </div>
+                <!-- Cálculo -->
+                <div class="bg-slate-50 p-5 rounded-2xl">
+                    <h4 class="text-[10px] font-bold text-slate-400 uppercase mb-3 tracking-widest"><i class="fa-solid fa-calculator mr-2 text-indigo-500"></i>Cálculo</h4>
+                    <p id="detail-calculation" class="text-sm text-slate-600 font-mono bg-white p-2 rounded border border-slate-100 italic">--</p>
+                </div>
+                <!-- Propósito -->
+                <div class="bg-slate-50 p-5 rounded-2xl">
+                    <h4 class="text-[10px] font-bold text-slate-400 uppercase mb-3 tracking-widest"><i class="fa-solid fa-lightbulb mr-2 text-emerald-500"></i>Propósito</h4>
+                    <p id="detail-purpose" class="text-sm text-slate-700 font-medium leading-relaxed">--</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABLA DE DATOS (Estilo Excel Limpio) -->
+        <div class="mt-8 fade-in delay-200">
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 px-1">Matriz de Metas</h3>
+            <div class="modern-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left text-slate-500">
+                        <thead class="text-xs text-slate-700 uppercase bg-slate-50 border-b border-slate-200" id="table-head">
+                            <!-- Headers dinámicos -->
+                        </thead>
+                        <tbody id="data-table-body" class="divide-y divide-slate-100">
+                            <!-- Filas generadas por JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 0. DEFINICIÓN DE PASOS POR PILAR ---
+        const stepDefinitions = {
+            'MA': {
+                1: "Limpieza e Inspección: Detectar anomalías básicas.",
+                2: "Eliminación de Fuentes de Suciedad: Atacar la causa raíz.",
+                3: "Estándares Provisorios: Crear normas de limpieza.",
+                4: "Inspección General Equipo: Capacitación técnica.",
+                5: "Inspección General Proceso: Relación equipo-calidad.",
+                6: "Sistematización: Estandarizar y asegurar consistencia.",
+                7: "Autogestión: Autonomía total del operador."
+            },
+            'SHE': {
+                1: "Limpieza e Inspección (Seguridad).",
+                2: "Eliminación Fuentes Riesgo.",
+                3: "Estándares & Gestión Visual.",
+                4: "Inspección General Equipos.",
+                5: "Inspección General Proceso.",
+                6: "Sistematizar el SHE.",
+                7: "Autogestión del SHE."
+            },
+            'MP': {
+                1: "Evaluar equipo y condiciones actuales.",
+                2: "Restaurar deterioro y corregir.",
+                3: "Sistema de información fallas.",
+                4: "Mantenimiento periódico (TBM).",
+                5: "Mantenimiento predictivo (CBM).",
+                6: "Evaluar la gestión."
+            },
+            'MQ': {
+                1: "Preparar matriz QA.",
+                2: "Análisis condiciones inputs-producción.",
+                3: "Preparar cuadro problema.",
+                4: "Evaluar seriedad (FMEA 1).",
+                5: "Análisis PM (Causa raíz).",
+                6: "Evaluar medidas (FMEA 2).",
+                7: "Implantar mejoras.",
+                8: "Revisar condiciones inputs.",
+                9: "Consolidar puntos chequeo.",
+                10: "Control componentes calidad."
+            },
+            'ME': {
+                1: "Planificar reducción pérdidas.",
+                2: "Árbol de Pérdidas (APO).",
+                3: "Selección Pérdidas y Grupos Mejora.",
+                4: "Diagnosticar situación actual.",
+                5: "Acciones inmediatas condiciones básicas.",
+                6: "Analizar causas raíz.",
+                7: "Planificar acciones.",
+                8: "Implantar acciones.",
+                9: "Chequear resultados.",
+                10: "Consolidar y replicar."
+            },
+            'EE': {
+                1: "Política y Directrices.",
+                2: "Programa de Desarrollo.",
+                3: "Capacitación habilidades operación.",
+                4: "Plan desarrollo habilidades.",
+                5: "Programa autodesarrollo.",
+                6: "Evaluación y futuro."
+            },
+            'CI_GT': {
+                1: "Investigar Situación Actual.",
+                2: "Establecer Sistema GT/CI.",
+                3: "Depurar Sistema y Entrenar.",
+                4: "Utilización Completa.",
+                5: "Consolidación.",
+                6: "Consolidación.",
+                7: "Consolidación.",
+                8: "Optimización LCC."
+            },
+            'SC': {
+                1: "Análisis Flujo de Valor.",
+                2: "Identificación Pérdidas Logísticas.",
+                3: "Optimización de Flujos.",
+                4: "Estandarización Procesos.",
+                5: "Integración Proveedores.",
+                6: "Optimización Inventarios.",
+                7: "Cadena Suministro Autónoma."
+            }
+        };
+
+        // --- 1. CONFIGURACIÓN DE PILARES ---
+        let pillarsConfig = [
+            { code: "MA", name: "Mant. Autónomo", color: "blue", icon: "fa-hands-holding-circle", maxStep: 7 },
+            { code: "ME", name: "Mejora Enfocada", color: "orange", icon: "fa-bullseye", maxStep: 10 },
+            { code: "MP", name: "Mant. Planeado", color: "green", icon: "fa-calendar-check", maxStep: 6 },
+            { code: "SHE", name: "Seguridad & Env", color: "red", icon: "fa-helmet-safety", maxStep: 7 },
+            { code: "EE", name: "Educación", color: "indigo", icon: "fa-graduation-cap", maxStep: 7 },
+            { code: "SC", name: "Supply Chain", color: "cyan", icon: "fa-truck-fast", maxStep: 7 }, 
+            { code: "MQ", name: "Mant. Calidad", color: "purple", icon: "fa-medal", maxStep: 10 },
+            { code: "CI_GT", name: "Gestión Temprana", color: "teal", icon: "fa-stopwatch", maxStep: 8 }
+        ];
+
+        // --- 2. BASE DE DATOS CENTRALIZADA ---
+        let masterData = [
+            // MA
+            { id: "ma_01", pillar: "MA", name: "Disponibilidad (%)", trend: [0.75, 0.80, 0.82, 0.85, 0.88, 0.90, 0.92], type: 'percent', objective: "Aumentar tiempo útil por MA", calculation: "Disponibilidad = (Tiempo de carga - Tiempo de paradas) / Tiempo de carga", purpose: "Mide el % del tiempo planificado disponible." },
+            { id: "ma_02", pillar: "MA", name: "Reducción tiempo limpieza (%)", trend: [0, 0.15, 0.25, 0.30, 0.35, 0.35, 0.40], type: 'percent', objective: "Disminuir tiempo/esfuerzo LILA", calculation: "% Reducción = (Tiempo base - Tiempo actual) / Tiempo base", purpose: "Cuantifica reducción tiempo limpieza por mejoras." },
+            { id: "ma_03", pillar: "MA", name: "Tarjetas Azules (Op) (%)", trend: [0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90], type: 'percent', objective: "Detección temprana", calculation: "% Detec. = N° tarjetas Azules / N° total anormalidades", purpose: "Evalúa capacidad GA identificar anormalidades." },
+            { id: "ma_04", pillar: "MA", name: "Eliminación FC (B/C) (%)", trend: [null, 0.30, 0.50, 0.80, 0.95, 1.00, 1.00], type: 'percent', objective: "Eliminar FC mapeadas (B/C)", calculation: "% FC eliminadas = N° eliminadas / N° total mapeadas", purpose: "Avance eliminación fuentes suciedad." },
+            { id: "ma_05", pillar: "MA", name: "Eliminación FC (A) (%)", trend: [null, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Eliminar FC mapeadas (A)", calculation: "% FC eliminadas = N° eliminadas / N° total mapeadas", purpose: "Avance eliminación fuentes suciedad críticas." },
+            { id: "ma_06", pillar: "MA", name: "LDA intervenidos (B/C) (%)", trend: [null, 0.30, 0.50, 0.80, 0.95, 1.00, 1.00], type: 'percent', objective: "Rediseñar accesos (B/C)", calculation: "% LDA = N° mejorados / N° total mapeados", purpose: "Progreso en diseño para facilitar limpieza." },
+            { id: "ma_07", pillar: "MA", name: "LDA intervenidos (A) (%)", trend: [null, 0.60, 0.80, 0.90, 0.95, 1.00, 1.00], type: 'percent', objective: "Rediseñar accesos (A)", calculation: "% LDA = N° mejorados / N° total mapeados", purpose: "Progreso en diseño para facilitar limpieza." },
+            { id: "ma_08", pillar: "MA", name: "Centerline SKU conf. (%)", trend: [0.70, 0.85, 0.95, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Parámetros estándar definidos", calculation: "% Centerline = N° SKU completos / N° total SKU", purpose: "Controla Centerlines como base estabilidad." },
+            { id: "ma_09", pillar: "MA", name: "Cumplimiento LILA (%)", trend: [0.80, 0.90, 0.95, 0.98, 0.98, 0.99, 0.99], type: 'percent', objective: "Ejecutar LILA", calculation: "% LILA = N° tareas realizadas / N° planificadas", purpose: "Verifica disciplina en estándares básicos." },
+            { id: "ma_10", pillar: "MA", name: "Puntos lub. x GA (%)", trend: [null, 0.25, 0.80, 0.90, 1.00, 1.00, 1.00], type: 'percent', objective: "Transferir lubricación", calculation: "% Puntos = N° realizados por GA / N° asignados GA", purpose: "Mide grado autonomía en lubricación." },
+            { id: "ma_11", pillar: "MA", name: "Cumpl. Tarjetas (A) (%)", trend: [0.90, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Ejecutar Tarjetas (Riesgo A)", calculation: "% Cumpl. = N° cerradas / N° total A", purpose: "Asegura cierre anormalidades alto riesgo." },
+            { id: "ma_12", pillar: "MA", name: "Cumpl. Tarjetas (B/C) (%)", trend: [0.80, 0.90, 0.95, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Ejecutar Tarjetas (Riesgo B/C)", calculation: "% Cumpl. = N° cerradas / N° total B/C", purpose: "Controla cierre anormalidades medias/bajas." },
+            { id: "ma_13", pillar: "MA", name: "Transf. puntos lub. (%)", trend: [null, null, 0.70, 0.90, 0.95, 1.00, 1.00], type: 'percent', objective: "Aumento propiedad puntos lub.", calculation: "% = (Puntos GA / Puntos transferibles) * 100", purpose: "Fortalecer autonomía en lubricación." },
+            { id: "ma_14", pillar: "MA", name: "Cumpl. LUP/LILA/POE (%)", trend: [0.75, 0.85, 0.90, 0.92, 0.95, 0.95, 0.95], type: 'percent', objective: "Estandarizar inspección", calculation: "% Cumpl. = N° ejecutadas / N° planificadas", purpose: "Evalúa uso real de estándares." },
+
+            // MP
+            { id: "mp_01", pillar: "MP", name: "MTBF Críticos (h)", trend: [15, 24, 168, 400, 500, 720, null], type: 'number', objective: "Aumentar confiabilidad", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_02", pillar: "MP", name: "MTTR (h)", trend: [0.5, 0.45, 0.4, 0.37, 0.35, 0.3, null], type: 'number', objective: "Reducir tiempo reparación", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_03", pillar: "MP", name: "Cumplimiento TR (A) (%)", trend: [0.55, 0.60, 0.65, 0.70, 0.75, 0.80, null], type: 'percent', objective: "Ejecutar Tarjetas Rojas (A)", calculation: "Falta definir cálculo", purpose: "Sustento si no hay presupuesto" },
+            { id: "mp_04", pillar: "MP", name: "Cumplimiento TR (B/C) (%)", trend: [0.70, 0.75, 0.80, 0.85, 0.90, 0.95, null], type: 'percent', objective: "Ejecutar Tarjetas Rojas (B/C)", calculation: "Falta definir cálculo", purpose: "Sustento si no hay presupuesto" },
+            { id: "mp_05", pillar: "MP", name: "Alertas predictivas > 1 mes", trend: [20, 15, 5, 4, 2, 0, null], type: 'number', objective: "Reducir alertas no resueltas", calculation: "Falta definir cálculo", purpose: "Gestión alertas predictivas" },
+            { id: "mp_06", pillar: "MP", name: "P11 (Pérdidas) (%)", trend: [0.03, 0.027, 0.02, 0.016, 0.014, 0.01, null], type: 'percent', objective: "Reducción P11", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_07", pillar: "MP", name: "Disposición (%)", trend: [0.97, 0.973, 0.98, 0.984, 0.986, 0.99, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_08", pillar: "MP", name: "Cumpl. Herramientas Análisis (%)", trend: [0.70, 0.75, 0.80, 0.90, 0.95, 1.00, null], type: 'percent', objective: "Ejecutar herramientas", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_09", pillar: "MP", name: "BackLog Críticos AA (#)", trend: [1, 0.5, 0, 0, 0, 0, null], type: 'number', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_10", pillar: "MP", name: "BackLog Críticos A (#)", trend: [2, 1.5, 1, 0.5, 0, 0, null], type: 'number', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_11", pillar: "MP", name: "BackLog Totales (#)", trend: [8, 7, 5, 4.6, 4.3, 4, null], type: 'number', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_12", pillar: "MP", name: "% Eq. Críticos Plan AA", trend: [1, 1, 1, 1, 1, 1, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_13", pillar: "MP", name: "% Eq. Críticos Plan A", trend: [0.50, 0.63, 0.75, 0.83, 1, 1, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_14", pillar: "MP", name: "% Eq. Críticos Plan Total", trend: [0.13, 0.21, 0.29, 0.37, 0.44, 0.50, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_15", pillar: "MP", name: "Cumplimiento MP AA (%)", trend: [1, 1, 1, 1, 1, 1, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_16", pillar: "MP", name: "Cumplimiento MP A (%)", trend: [0.50, 0.75, 0.90, 0.93, 0.97, 1, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_17", pillar: "MP", name: "Cumplimiento MP Total (%)", trend: [0.60, 0.68, 0.76, 0.84, 0.92, 1, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_18", pillar: "MP", name: "Ocupabilidad Técnico (%)", trend: [0.50, 0.57, 0.65, 0.72, 0.80, 0.87, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta definir cálculo", purpose: "Falta propósito" },
+            { id: "mp_19", pillar: "MP", name: "Transf. Puntos Lub. (%)", trend: [null, 0.70, 0.90, 0.90, 0.95, 1.00, null], type: 'percent', objective: "Garantizar aumento propiedad", calculation: "Falta definir cálculo", purpose: "Garantizar aumento propiedad" },
+
+            // ME
+            { id: "me_01", pillar: "ME", name: "Pérdidas eliminadas (↓ vs base)", trend: [0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45], type: 'percent', objective: "Capturar resultado", calculation: "% Pérdidas = (Base - Actual) / Base", purpose: "Cuantifica reducción real pérdidas." },
+            { id: "me_02", pillar: "ME", name: "Herramientas gatilladas vs ejecutadas", trend: [null, null, null, null, null, null, null, null, null, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta cálculo", purpose: "Falta propósito" },
+            { id: "me_03", pillar: "ME", name: "Cumplimiento Master Plan", trend: [null, null, null, null, null, null, null, null, null, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta cálculo", purpose: "Falta propósito" },
+            { id: "me_04", pillar: "ME", name: "Cumplimiento Planes Acción", trend: [null, null, null, null, null, null, null, null, null, null], type: 'percent', objective: "Falta objetivo", calculation: "Falta cálculo", purpose: "Falta propósito" },
+            { id: "me_05", pillar: "ME", name: "Pérdidas mapeadas (Árbol)", trend: [0.60, 0.90, 0.95, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Visibilizar pérdidas", calculation: "% Mapeadas = Cuantificadas / Totales", purpose: "Nivel de visibilidad de pérdidas." },
+            { id: "me_06", pillar: "ME", name: "Proyectos priorizados", trend: [null, null, 0.70, 0.90, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], type: 'percent', objective: "Elegir alto impacto", calculation: "% Priorizados = Definidos / Identificados", purpose: "Grado de foco y priorización." },
+            { id: "me_07", pillar: "ME", name: "CAPDo on-time", trend: [null, null, 0.40, 0.60, 0.75, 0.85, 0.90, 0.90, 0.90, 0.90], type: 'percent', objective: "Ejecutar con disciplina", calculation: "% On-time = Cerrados plazo / Planificados", purpose: "Disciplina uso CAPDo." },
+            { id: "me_08", pillar: "ME", name: "Cuñas estandarizadas", trend: [null, null, null, 0.20, 0.40, 0.60, 0.75, 0.85, 0.90, 0.95], type: 'percent', objective: "Sostener y expandir", calculation: "% Cuñas = Estandarizadas / Efectivas", purpose: "Evalúa consolidación estándares." },
+
+            // SHE
+            { id: "she_01", pillar: "SHE", name: "Casos de accidentes LGF (#)", trend: [1, 1, 1, 0, 0, 0, 0], type: 'number', objective: "Disminuir LGF (Lesión Grave/Fatal)", calculation: "Cantidad accidentes LGF", purpose: "Eliminar casos LGF" },
+            { id: "she_02", pillar: "SHE", name: "Casos de Amagos (#)", trend: [2, 2, 2, 1, 1, 0, 0], type: 'number', objective: "Disminuir Amagos", calculation: "Cantidad Amagos", purpose: "Ambiente libre amagos" },
+            { id: "she_03", pillar: "SHE", name: "Mapa riesgos actualizado (%)", trend: [1, 1, 1, 1, 1, 1, 1], type: 'percent', objective: "Identificar riesgos críticos", calculation: "% Act. = Revisados / Alcance", purpose: "Revisión periódica riesgos" },
+            { id: "she_04", pillar: "SHE", name: "Controles riesgos A/B (%)", trend: [null, null, 0.70, 0.90, 0.95, 0.98, 1.00], type: 'percent', objective: "Prevenir incidentes graves", calculation: "% Controles = Implantados / Definidos", purpose: "Cierre brechas control" },
+            { id: "she_05", pillar: "SHE", name: "Índice Actos Seguros (%)", trend: [0.80, 0.85, 0.90, 0.95, 0.95, 0.95, 0.95], type: 'percent', objective: "Cultura preventiva", calculation: "% IAS = Actos seguros / Total", purpose: "Control condiciones subestándar" },
+            { id: "she_06", pillar: "SHE", name: "Cumpl. Tarjetas V (A) (%)", trend: [1, 1, 1, 1, 1, 1, 1], type: 'percent', objective: "Ejecutar tarjetas V (A)", calculation: "% Cumpl. = Cerradas / Total", purpose: "Cierre anormalidades críticas" },
+            { id: "she_07", pillar: "SHE", name: "Cumpl. Tarjetas V (B/C) (%)", trend: [0.80, 0.90, 0.95, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Ejecutar tarjetas V (B/C)", calculation: "% Cumpl. = Cerradas / Total", purpose: "Cierre anormalidades menores" },
+            { id: "she_08", pillar: "SHE", name: "Desarrollo Personas SHE (%)", trend: [0.90, 0.90, 0.90, 0.95, 0.95, 1.00, 1.00], type: 'percent', objective: "Personal entrenado > 90%", calculation: "% Capacitaciones ejec. / prog.", purpose: "Autogestión seguridad" },
+            { id: "she_09", pillar: "SHE", name: "Cumplimiento EPP (%)", trend: [0.85, 0.90, 0.95, 0.98, 0.98, 0.99, 0.99], type: 'percent', objective: "Uso correcto EPP", calculation: "% EPP = Correctas / Total obs.", purpose: "Control uso adecuado EPP" },
+
+            // EE
+            { id: "ee_01", pillar: "EE", name: "Cierre brechas MH (%)", trend: [0.10, 0.20, 0.40, 0.60, 0.75, 0.90, null], type: 'percent', objective: "Desarrollar competencias", calculation: "% Cierre = Cerradas / Total", purpose: "Avance cierre brechas" },
+            { id: "ee_02", pillar: "EE", name: "Polifuncionalidad (%)", trend: [0.05, 0.10, 0.20, 0.30, 0.40, 0.50, null], type: 'percent', objective: "Flexibilizar operación", calculation: "% Polif. = Promedio hab / Obj", purpose: "Evalúa versatilidad" },
+            { id: "ee_03", pillar: "EE", name: "Efectividad entrenamientos (%)", trend: [0.60, 0.70, 0.80, 0.85, 0.90, 0.95, null], type: 'percent', objective: "Asegurar transferencia", calculation: "% Efec. = (Post - Pre) / Max", purpose: "Verifica incremento competencias" },
+            { id: "ee_04", pillar: "EE", name: "Cobertura MH (%)", trend: [0.40, 0.70, 0.85, 0.95, 1.00, 1.00, null], type: 'percent', objective: "Diagnosticar brechas", calculation: "% Cob. = Personas con MH / Total", purpose: "Avance matrices habilidades" },
+            { id: "ee_05", pillar: "EE", name: "Instructores internos (#)", trend: [0, 2, 4, 6, 8, 10, null], type: 'number', objective: "Multiplicar conocimiento", calculation: "N° instructores certificados", purpose: "Desarrollo capacidad interna" },
+
+            // CI_GT
+            { id: "cigt_01", pillar: "CI_GT", name: "Tiempo de start-up", trend: [null, null, null, 45, 30, 20, 15, 10, null, null], type: 'number', objective: "Reducir curva arranque", calculation: "Tiempo start-up", purpose: "Reducir tiempo estabilización" },
+            { id: "cigt_02", pillar: "CI_GT", name: "Centerlines creados", trend: [0, 0.2, 0.5, 0.8, 0.9, 1, 1, 1, null, null], type: 'percent', objective: "Preparar operación estable", calculation: "% CL validados", purpose: "Construcción CL alineados" },
+            { id: "cigt_03", pillar: "CI_GT", name: "FAT/SAT cumplidos", trend: [null, null, null, 0.3, 0.7, 0.95, 1, 1, null, null], type: 'percent', objective: "Validar instalación", calculation: "% FAT/SAT ejecutados", purpose: "Control pruebas" },
+
+            // MQ
+            { id: "mq_01", pillar: "MQ", name: "Defectos crónicos (↓)", trend: [0.05, 0.08, 0.12, 0.18, 0.25, 0.30, 0.40, 0.45, 0.50, 0.60], type: 'percent', objective: "Cero defectos", calculation: "% Cerrados / Base", purpose: "Eliminar defectos crónicos" },
+            { id: "mq_02", pillar: "MQ", name: "Recurrencia defectos (↓)", trend: [null, null, 0.55, 0.35, 0.20, 0.02, 0.02, 0.02, 0.02, 0.02], type: 'percent', objective: "Evitar reaparición", calculation: "% Recurrencia", purpose: "Reducir repetidos" },
+            { id: "mq_03", pillar: "MQ", name: "Implantación mejoras", trend: [null, null, 0.40, 0.60, 0.70, 0.80, 0.90, 0.90, 0.90, 0.90], type: 'percent', objective: "Ejecutar acciones", calculation: "% Implantadas", purpose: "Capacidad ejecución" },
+            { id: "mq_04", pillar: "MQ", name: "Cobertura Matriz QA", trend: [0.60, 0.80, 0.90, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Priorizar modos", calculation: "% Cobertura", purpose: "Mapeo modos defecto" },
+            { id: "mq_05", pillar: "MQ", name: "Condiciones 4M", trend: [null, 0.70, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95, 0.95, 0.95], type: 'percent', objective: "Inputs controlados", calculation: "% Validadas", purpose: "Condiciones 4M estándar" },
+            { id: "mq_06", pillar: "MQ", name: "Cuadro problemas", trend: [null, null, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00], type: 'percent', objective: "Visibilidad y gestión", calculation: "% Vigentes", purpose: "Cuadro vivo" },
+            { id: "mq_07", pillar: "MQ", name: "FMEA priorizados", trend: [null, null, null, 0.80, 0.87, 0.95, 0.95, 0.95, 0.95, 0.95], type: 'percent', objective: "Evaluar riesgo", calculation: "% FMEA ejecutados", purpose: "Uso FMEA" },
+            { id: "mq_08", pillar: "MQ", name: "Análisis PM (#)", trend: [null, null, null, null, 2, 4, 6, 6, 6, 6], type: 'number', objective: "Analizar crónicos", calculation: "% Ejecutados", purpose: "Aplicación Análisis PM" },
+            { id: "mq_09", pillar: "MQ", name: "Puntos verificación", trend: [null, null, null, null, null, null, null, 0.85, 0.95, 0.95], type: 'percent', objective: "Control proceso", calculation: "% Implantados", purpose: "Implantación chequeo" },
+            { id: "mq_10", pillar: "MQ", name: "Componentes Matriz QM", trend: [null, null, null, null, null, null, null, null, 0.85, 0.95], type: 'percent', objective: "Estandarizar control", calculation: "% Componentes", purpose: "Completitud Matriz" },
+
+            // SC (Supply Chain)
+            { id: "sc_01", pillar: "SC", name: "Cumplimiento Plan Producción (%)", trend: [0.85, 0.88, 0.90, 0.92, 0.95, 0.97, 0.99], type: 'percent', objective: "Asegurar entrega", calculation: "Falta cálculo", purpose: "Falta propósito" },
+            { id: "sc_02", pillar: "SC", name: "Rotación de Inventario", trend: [4, 4.5, 5, 5.5, 6, 6.5, 7], type: 'number', objective: "Optimizar capital", calculation: "Falta cálculo", purpose: "Falta propósito" }
+        ];
+
+        let currentFilter = 'MA'; 
+        let currentMaxStep = 7; 
+        let pillarMaxStep = 7; 
+        let selectedIndicatorId = null; 
+        let chartInstance = null;
+
+        function initDashboard() {
+            setFilter('MA'); 
+        }
+
+        function renderPillarButtons() {
+            const container = document.getElementById('pillars-container');
+            container.innerHTML = '';
+
+            pillarsConfig.forEach(p => {
+                const isActive = currentFilter === p.code;
+                
+                // Colores personalizados
+                const colorClasses = {
+                    blue: isActive ? 'bg-white border-blue-500 text-blue-600 shadow-md ring-1 ring-blue-100' : 'bg-white border-slate-200 text-slate-500 hover:border-blue-300 hover:text-blue-500',
+                    orange: isActive ? 'bg-white border-orange-500 text-orange-600 shadow-md ring-1 ring-orange-100' : 'bg-white border-slate-200 text-slate-500 hover:border-orange-300 hover:text-orange-500',
+                    green: isActive ? 'bg-white border-green-500 text-green-600 shadow-md ring-1 ring-green-100' : 'bg-white border-slate-200 text-slate-500 hover:border-green-300 hover:text-green-500',
+                    red: isActive ? 'bg-white border-red-500 text-red-600 shadow-md ring-1 ring-red-100' : 'bg-white border-slate-200 text-slate-500 hover:border-red-300 hover:text-red-500',
+                    indigo: isActive ? 'bg-white border-indigo-500 text-indigo-600 shadow-md ring-1 ring-indigo-100' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-500',
+                    cyan: isActive ? 'bg-white border-cyan-500 text-cyan-600 shadow-md ring-1 ring-cyan-100' : 'bg-white border-slate-200 text-slate-500 hover:border-cyan-300 hover:text-cyan-500',
+                    purple: isActive ? 'bg-white border-purple-500 text-purple-600 shadow-md ring-1 ring-purple-100' : 'bg-white border-slate-200 text-slate-500 hover:border-purple-300 hover:text-purple-500',
+                    teal: isActive ? 'bg-white border-teal-500 text-teal-600 shadow-md ring-1 ring-teal-100' : 'bg-white border-slate-200 text-slate-500 hover:border-teal-300 hover:text-teal-500'
+                }[p.color || 'blue']; 
+
+                // Icono simple siempre
+                const iconHtml = `<i class="fa-solid ${p.icon || 'fa-chart-pie'} text-lg mb-2"></i>`;
+
+                const html = `
+                    <div onclick="setFilter('${p.code}')" 
+                         class="pillar-card p-3 rounded-2xl border flex flex-col items-center justify-center h-24 group ${colorClasses} text-center">
+                        ${iconHtml}
+                        <span class="text-[10px] font-bold tracking-wide uppercase">${p.name}</span>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        function renderStepButtons() {
+            const container = document.getElementById('steps-control');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= pillarMaxStep; i++) {
+                const isActive = i === currentMaxStep;
+                const activeClass = isActive ? 'active-step' : '';
+                
+                const html = `
+                    <button onclick="setStep(${i})" 
+                        class="step-btn px-4 py-1.5 rounded-lg text-xs ${activeClass}">P${i}</button>
+                `;
+                container.innerHTML += html;
+            }
+        }
+
+        function setFilter(code) {
+            currentFilter = code;
+            selectedIndicatorId = null; 
+            
+            const pillarInfo = pillarsConfig.find(p => p.code === code);
+            pillarMaxStep = pillarInfo ? pillarInfo.maxStep : 7;
+
+            if (currentMaxStep > pillarMaxStep) {
+                currentMaxStep = pillarMaxStep;
+            } 
+
+            renderPillarButtons(); 
+            renderStepButtons();
+            updateView();
+        }
+
+        function setStep(step) {
+            currentMaxStep = step;
+            renderStepButtons(); 
+            updateView();
+        }
+
+        function setIndicator(id) {
+            if (selectedIndicatorId === id) {
+                selectedIndicatorId = null;
+            } else {
+                selectedIndicatorId = id;
+            }
+            updateView();
+        }
+
+        function clearIndicatorFilter() {
+            selectedIndicatorId = null;
+            updateView();
+        }
+
+        function updateView() {
+            let filteredData = masterData.filter(d => d.pillar === currentFilter);
+            const pillarName = pillarsConfig.find(p => p.code === currentFilter)?.name || currentFilter;
+            
+            document.getElementById('chart-main-title').innerText = `Evolución: ${pillarName}`;
+            
+            // Descripción del paso
+            const stepDesc = (stepDefinitions[currentFilter] && stepDefinitions[currentFilter][currentMaxStep]) 
+                ? `${stepDefinitions[currentFilter][currentMaxStep]}`
+                : `Detalles del Paso ${currentMaxStep}`;
+            document.getElementById('step-description-text').innerText = stepDesc;
+
+            document.getElementById('chart-subtitle').innerText = `${filteredData.length} indicadores • P1 - P${currentMaxStep}`;
+
+            const detailPanel = document.getElementById('indicator-detail-panel');
+            const titleElement = document.getElementById('selected-indicator-title');
+
+            if (selectedIndicatorId) {
+                const selectedItem = filteredData.find(d => d.id === selectedIndicatorId);
+                
+                titleElement.innerText = selectedItem ? selectedItem.name : '';
+                titleElement.classList.remove('hidden');
+                
+                document.getElementById('reset-indicator-btn').classList.remove('hidden');
+
+                if (selectedItem) {
+                    document.getElementById('detail-title').innerText = selectedItem.name;
+                    document.getElementById('detail-objective').innerText = selectedItem.objective || 'N/A';
+                    document.getElementById('detail-calculation').innerText = selectedItem.calculation || 'N/A';
+                    document.getElementById('detail-purpose').innerText = selectedItem.purpose || 'N/A';
+                    detailPanel.classList.remove('hidden');
+                }
+
+            } else {
+                titleElement.classList.add('hidden');
+                document.getElementById('reset-indicator-btn').classList.add('hidden');
+                detailPanel.classList.add('hidden');
+            }
+            
+            document.getElementById('kpi-count').innerText = filteredData.length;
+
+            renderKPIs(filteredData);
+            
+            let chartData = filteredData;
+            if (selectedIndicatorId) {
+                chartData = filteredData.filter(d => d.id === selectedIndicatorId);
+            }
+            renderChart(chartData);
+            
+            renderTable(selectedIndicatorId ? chartData : filteredData);
+        }
+
+        function formatValue(val, type) {
+            if (val === null || val === undefined || val === '') return '-';
+            if (type === 'percent' || (type === undefined && val <= 1.5 && val >= 0)) {
+                return (val * 100).toFixed(0) + '%';
+            }
+            return val; 
+        }
+
+        function renderKPIs(data) {
+            const container = document.getElementById('detailed-kpis');
+            container.innerHTML = '';
+
+            if (data.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 p-4 text-center">Sin datos</p>`;
+                return;
+            }
+
+            data.forEach(d => {
+                const stepIndex = currentMaxStep - 1; 
+                const currentStepVal = (d.trend && d.trend.length > stepIndex) ? d.trend[stepIndex] : null; 
+                const displayVal = formatValue(currentStepVal, d.type);
+                
+                const isActive = selectedIndicatorId === d.id;
+                const activeClasses = isActive ? 'active-kpi' : 'border-transparent hover:bg-slate-50';
+                
+                const html = `
+                    <div onclick="setIndicator('${d.id}')" 
+                         class="kpi-item p-3 flex justify-between items-center ${activeClasses} group">
+                        <div class="overflow-hidden mr-3">
+                            <h4 class="text-xs font-semibold text-slate-700 truncate group-hover:text-blue-600 transition-colors" title="${d.name}">${d.name}</h4>
+                            <p class="text-[9px] text-slate-400">P${currentMaxStep}</p>
+                        </div>
+                        <div class="flex-shrink-0">
+                             <span class="text-sm font-bold text-slate-800 bg-white px-2 py-0.5 rounded shadow-sm border border-slate-100">${displayVal}</span>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        function renderTable(data) {
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('data-table-body');
+            
+            let headerHtml = `
+                <tr>
+                    <th class="px-6 py-4 font-semibold text-slate-500 tracking-wider">Pilar</th>
+                    <th class="px-6 py-4 font-semibold text-slate-500 tracking-wider">Indicador</th>
+            `;
+            for (let i = 1; i <= currentMaxStep; i++) {
+                headerHtml += `<th class="px-3 py-4 text-center font-semibold text-slate-500">P${i}</th>`;
+            }
+            headerHtml += `</tr>`;
+            thead.innerHTML = headerHtml;
+
+            tbody.innerHTML = '';
+
+            data.forEach(d => {
+                let row = `
+                    <tr class="hover:bg-slate-50/50 transition-colors border-b border-slate-50 last:border-0">
+                        <td class="px-6 py-4 font-bold text-xs text-blue-600">${d.pillar}</td>
+                        <td class="px-6 py-4 font-medium text-slate-700 text-xs truncate max-w-xs" title="${d.name}">${d.name}</td>`;
+                
+                for (let i = 0; i < currentMaxStep; i++) {
+                    const val = (d.trend && d.trend.length > i) ? d.trend[i] : null;
+                    const displayVal = formatValue(val, d.type);
+                    // Resaltar columna actual
+                    const cellClass = i === (currentMaxStep - 1) ? 'bg-blue-50/30 font-bold text-blue-700' : 'text-slate-500';
+                    row += `<td class="px-3 py-4 text-center text-xs ${cellClass}">${displayVal}</td>`;
+                }
+
+                row += `</tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function renderChart(data) {
+            const ctx = document.getElementById('evolutionChart').getContext('2d');
+            
+            const allLabels = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'];
+            const labels = allLabels.slice(0, currentMaxStep);
+
+            const baseColors = ['#3b82f6', '#f97316', '#10b981', '#ef4444', '#6366f1', '#06b6d4', '#a855f7', '#14b8a6'];
+
+            const isSingleView = (data.length === 1 && selectedIndicatorId !== null);
+
+            const datasets = data.map((d, i) => ({
+                label: d.name,
+                data: d.trend.slice(0, currentMaxStep).map(v => {
+                     if (v === null) return null;
+                     if (d.type === 'percent' || (d.type === undefined && v <= 1.5)) return v * 100;
+                     return v;
+                }), 
+                borderColor: baseColors[i % baseColors.length],
+                backgroundColor: baseColors[i % baseColors.length],
+                borderWidth: selectedIndicatorId ? 3 : 2, 
+                tension: 0.4, // Curvas mas suaves
+                pointRadius: selectedIndicatorId ? 5 : 0, // Solo puntos si seleccionado
+                pointHoverRadius: 6,
+                spanGaps: true 
+            }));
+
+            if (chartInstance) chartInstance.destroy();
+            
+            if (data.length === 0) return;
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                plugins: [ChartDataLabels], 
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: {
+                        padding: { right: 30, left: 10, top: 30, bottom: 10 }
+                    },
+                    plugins: {
+                        legend: { display: false }, // Ocultar leyenda para look minimalista
+                        datalabels: {
+                            display: isSingleView,
+                            align: 'top', anchor: 'end', offset: 4,
+                            color: '#334155',
+                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                            borderRadius: 4,
+                            font: { weight: '600', size: 10, family: 'Inter' },
+                            formatter: (value, context) => {
+                                if (value === null) return '';
+                                const datasetItem = data[context.datasetIndex];
+                                const isPercent = datasetItem.type === 'percent' || (datasetItem.type === undefined && value <= 100); 
+                                return isPercent ? Math.round(value) + '%' : value;
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.9)',
+                            titleFont: { family: 'Inter', size: 11 },
+                            bodyFont: { family: 'Inter', size: 11 },
+                            padding: 10,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: { 
+                                label: (c) => {
+                                    const datasetItem = data[c.datasetIndex];
+                                    const isPercent = datasetItem.type === 'percent' || (datasetItem.type === undefined && c.raw <= 100); 
+                                    const suffix = isPercent ? '%' : '';
+                                    return ` ${c.dataset.label}: ${c.raw}${suffix}`; 
+                                } 
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            grid: { borderDash: [4, 4], color: '#f1f5f9', drawBorder: false },
+                            ticks: { font: {family: 'Inter', size: 10}, color: '#94a3b8' },
+                            grace: '10%' 
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { font: {family: 'Inter', size: 11, weight: '500'}, color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.onload = initDashboard;
+
+    </script>
+</body>
+</html>
